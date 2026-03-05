@@ -163,7 +163,8 @@ export const seedSubscriptionPlans = async () => {
           unit: 'year'
         },
         features: {
-          maxUsers: 1,
+          maxTenantUsers: 1,
+          maxCandidates:20,
           maxExams: 3,
           maxQuestionsPerExam: 20,
           storageLimit: 100, // MB
@@ -182,7 +183,7 @@ export const seedSubscriptionPlans = async () => {
         displayName: 'Starter Plan',
         description: 'Ideal for small teams and organizations',
         price: {
-          amount: 29.99,
+          amount: 199.99,
           currency: 'INR'
         },
         duration: {
@@ -190,7 +191,8 @@ export const seedSubscriptionPlans = async () => {
           unit: 'month'
         },
         features: {
-          maxUsers: 10,
+          maxTenantUsers: 3,
+          maxCandidates:500,
           maxExams: 10,
           maxQuestionsPerExam: 50,
           storageLimit: 1024, // 1GB
@@ -209,7 +211,7 @@ export const seedSubscriptionPlans = async () => {
         displayName: 'Professional Plan',
         description: 'For growing organizations with advanced needs',
         price: {
-          amount: 99.99,
+          amount: 799.99,
           currency: 'INR'
         },
         duration: {
@@ -217,8 +219,9 @@ export const seedSubscriptionPlans = async () => {
           unit: 'month'
         },
         features: {
-          maxUsers: 50,
-          maxExams: 50,
+          maxTenantUsers: 5,
+          maxCandidates:2000,
+          maxExams: 30,
           maxQuestionsPerExam: 100,
           storageLimit: 5120, // 5GB
           customBranding: true,
@@ -236,7 +239,7 @@ export const seedSubscriptionPlans = async () => {
         displayName: 'Enterprise Plan',
         description: 'Unlimited power for large organizations',
         price: {
-          amount: 299.99,
+          amount: 999.99,
           currency: 'INR'
         },
         duration: {
@@ -244,8 +247,9 @@ export const seedSubscriptionPlans = async () => {
           unit: 'month'
         },
         features: {
-          maxUsers: 500,
-          maxExams: 500,
+          maxTenantUsers: 7,
+          maxCandidates:3000,
+          maxExams: 50,
           maxQuestionsPerExam: 500,
           storageLimit: 51200, // 50GB
           customBranding: true,
@@ -256,14 +260,15 @@ export const seedSubscriptionPlans = async () => {
         },
         tierLevel: 3,
         isActive: true,
-        isFree: false
+        isFree: false,
+        autoCreateTenant:false
       },
       {
         name: 'basic-annual',
         displayName: 'Basic Annual',
         description: 'Starter plan with annual billing (save 20%)',
         price: {
-          amount: 287.88,
+          amount: 1999.99,
           currency: 'INR'
         },
         duration: {
@@ -271,8 +276,9 @@ export const seedSubscriptionPlans = async () => {
           unit: 'year'
         },
         features: {
-          maxUsers: 10,
-          maxExams: 10,
+          maxTenantUsers: 3,
+          maxCandidates: 500,
+          maxExams: 30,
           maxQuestionsPerExam: 50,
           storageLimit: 1024,
           customBranding: false,
@@ -290,7 +296,7 @@ export const seedSubscriptionPlans = async () => {
         displayName: 'Professional Annual',
         description: 'Professional plan with annual billing (save 20%)',
         price: {
-          amount: 959.88,
+          amount: 4999.99,
           currency: 'INR'
         },
         duration: {
@@ -298,7 +304,8 @@ export const seedSubscriptionPlans = async () => {
           unit: 'year'
         },
         features: {
-          maxUsers: 50,
+          maxTenantUsers: 5,
+          maxCandidates:20000,
           maxExams: 50,
           maxQuestionsPerExam: 100,
           storageLimit: 5120,

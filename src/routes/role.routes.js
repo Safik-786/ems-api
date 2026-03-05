@@ -1,7 +1,7 @@
 
 // src/routes/roleRoutes.js
 import express from 'express';
-import roleController from '../controllers/roleController.js';
+import roleController from '../controllers/role.controller.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireTenant, requireTenantMembership } from '../middleware/tenantResolver.js';
 import { authorize, requireTenantAdmin } from '../middleware/authorize.js';

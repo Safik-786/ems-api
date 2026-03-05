@@ -39,3 +39,86 @@ export const updateSubscriptionSchema = Joi.object({
     autoRenew: Joi.boolean(),
     cancelReason: Joi.string().max(500)
 }).min(1);
+
+// 1️⃣ Initialize Subscription Schema
+export const initializeSubscriptionSchema = Joi.object({
+  planId: Joi.string()
+    .regex(/^[0-9a-fA-F]{24}$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Valid plan ID is required',
+      'any.required': 'Plan ID is required'
+    }),
+
+  paymentMethod: Joi.string()
+    .valid('stripe', 'razorpay')
+    .optional()
+    .messages({
+      'any.only': 'Payment method must be stripe or razorpay'
+    })
+});
+
+
+// 2️⃣ Payment Success Schema
+export const paymentSuccessSchema = Joi.object({
+  paymentId: Joi.string().required().messages({
+    'any.required': 'Payment ID is required'
+  }),
+
+  orderId: Joi.string().required().messages({
+    'any.required': 'Order ID is required'
+  }),
+
+  planId: Joi.string()
+    .regex(/^[0-9a-fA-F]{24}$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Valid plan ID is required',
+      'any.required': 'Plan ID is required'
+    }),
+
+  tenantData: Joi.object({
+    name: Joi.string()
+      .min(2)
+      .max(100)
+      .required()
+      .messages({
+        'string.min': 'Tenant name must be between 2 and 100 characters',
+        'string.max': 'Tenant name must be between 2 and 100 characters',
+        'any.required': 'Tenant name is required'
+      }),
+
+    subdomain: Joi.string()
+      .pattern(/^[a-z0-9-]+$/)
+      .required()
+      .messages({
+        'string.pattern.base':
+          'Subdomain can only contain lowercase letters, numbers, and hyphens',
+        'any.required': 'Subdomain is required'
+      }),
+
+    contactEmail: Joi.string()
+      .email()
+      .required()
+      .messages({
+        'string.email': 'Valid contact email is required',
+        'any.required': 'Contact email is required'
+      })
+  })
+    .required()
+    .messages({
+      'any.required': 'Tenant data is required'
+    })
+});
+
+
+// 3️⃣ Tenant Form Data Schema
+export const tenantFormDataSchema = Joi.object({
+  planId: Joi.string()
+    .regex(/^[0-9a-fA-F]{24}$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Valid plan ID is required',
+      'any.required': 'Plan ID is required'
+    })
+});

@@ -356,6 +356,172 @@ class EmailService {
 
     return await this.sendEmail(email, 'Suspicious Login Detected', html, text);
   }
+
+
+  // Add to src/utils/emailService.js
+async sendTenantWelcomeEmail(user, tenant, password) {
+  const loginUrl = `https://${tenant.subdomain}.${process.env.APP_DOMAIN || 'yourapp.com'}/auth/login`;
+  const adminUrl = `https://${tenant.subdomain}.${process.env.APP_DOMAIN || 'yourapp.com'}/admin`;
+
+  const html = `
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+      <div style="background: white; color: #333; border-radius: 10px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+        
+        <!-- Header -->
+        <div style="text-align: center; margin-bottom: 30px;">
+          <h1 style="color: #4a5568; margin: 0; font-size: 28px;">🎉 Welcome to Your New Tenant!</h1>
+          <p style="color: #718096; font-size: 16px; margin: 10px 0 0 0;">Your ${tenant.name} workspace is ready</p>
+        </div>
+
+        <!-- Welcome Message -->
+        <div style="background: #f7fafc; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <p style="margin: 0; color: #4a5568; line-height: 1.6;">
+            Hi <strong>${user.firstName} ${user.lastName}</strong>,<br><br>
+            Your tenant <strong>"${tenant.name}"</strong> has been successfully created and is now active. 
+            You are the administrator of this workspace.
+          </p>
+        </div>
+
+        <!-- Tenant Details -->
+        <div style="background: #edf2f7; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <h3 style="color: #2d3748; margin-top: 0; border-bottom: 2px solid #667eea; padding-bottom: 10px;">Tenant Information</h3>
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="padding: 8px 0; color: #4a5568; width: 120px;"><strong>Tenant Name:</strong></td>
+              <td style="padding: 8px 0; color: #2d3748;">${tenant.name}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #4a5568;"><strong>Subdomain:</strong></td>
+              <td style="padding: 8px 0; color: #2d3748;">${tenant.subdomain}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #4a5568;"><strong>Admin Email:</strong></td>
+              <td style="padding: 8px 0; color: #2d3748;">${user.email}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #4a5568;"><strong>Status:</strong></td>
+              <td style="padding: 8px 0; color: #38a169; font-weight: bold;">Active ✅</td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- Login Credentials -->
+        <div style="background: #fff5f5; padding: 20px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #e53e3e;">
+          <h3 style="color: #c53030; margin-top: 0;">Your Login Credentials</h3>
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="padding: 8px 0; color: #744210; width: 120px;"><strong>Login URL:</strong></td>
+              <td style="padding: 8px 0;">
+                <a href="${loginUrl}" style="color: #3182ce; text-decoration: none; font-weight: bold;">
+                  ${loginUrl}
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #744210;"><strong>Email:</strong></td>
+              <td style="padding: 8px 0; color: #744210; font-family: monospace;">${user.email}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #744210;"><strong>Password:</strong></td>
+              <td style="padding: 8px 0; color: #744210; font-family: monospace; font-weight: bold; font-size: 16px;">
+                ${password}
+              </td>
+            </tr>
+          </table>
+          <p style="color: #744210; font-size: 14px; margin: 15px 0 0 0; padding: 10px; background: #fed7d7; border-radius: 5px;">
+            ⚠️ <strong>Important:</strong> Please change your password after first login for security.
+          </p>
+        </div>
+
+        <!-- Quick Actions -->
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${loginUrl}" 
+             style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+                    color: white; padding: 15px 30px; text-decoration: none; 
+                    border-radius: 8px; font-weight: bold; font-size: 16px; 
+                    display: inline-block; margin: 0 10px;">
+            🚀 Go to Admin Panel
+          </a>
+          <a href="${adminUrl}" 
+             style="background: #e2e8f0; color: #4a5568; padding: 15px 30px; 
+                    text-decoration: none; border-radius: 8px; font-weight: bold; 
+                    font-size: 16px; display: inline-block; margin: 0 10px;">
+            ⚙️ Manage Settings
+          </a>
+        </div>
+
+        <!-- Next Steps -->
+        <div style="background: #f0fff4; padding: 20px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #38a169;">
+          <h3 style="color: #276749; margin-top: 0;">📋 Next Steps</h3>
+          <ol style="color: #2d3748; padding-left: 20px; margin: 0;">
+            <li style="margin-bottom: 8px;">Login to your admin panel using the credentials above</li>
+            <li style="margin-bottom: 8px;">Change your password for security</li>
+            <li style="margin-bottom: 8px;">Set up your organization branding and settings</li>
+            <li style="margin-bottom: 8px;">Invite team members to your workspace</li>
+            <li>Start creating exams and managing your content</li>
+          </ol>
+        </div>
+
+        <!-- Support Section -->
+        <div style="text-align: center; padding: 20px; background: #ebf8ff; border-radius: 8px;">
+          <h4 style="color: #2b6cb0; margin: 0 0 10px 0;">Need Help?</h4>
+          <p style="color: #4a5568; margin: 0 0 15px 0;">Our support team is here to help you get started</p>
+          <a href="mailto:${process.env.SUPPORT_EMAIL || 'support@yourapp.com'}" 
+             style="color: #3182ce; text-decoration: none; font-weight: bold;">
+            📧 ${process.env.SUPPORT_EMAIL || 'support@yourapp.com'}
+          </a>
+        </div>
+
+        <!-- Footer -->
+        <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+          <p style="color: #718096; font-size: 12px; margin: 0;">
+            This is an automated message. Please do not reply to this email.<br>
+            © ${new Date().getFullYear()} ${process.env.APP_NAME || 'Your App'}. All rights reserved.
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const text = `
+    WELCOME TO YOUR NEW TENANT - ${tenant.name}
+
+    Hi ${user.firstName},
+
+    Your tenant "${tenant.name}" has been successfully created!
+
+    TENANT DETAILS:
+    - Tenant Name: ${tenant.name}
+    - Subdomain: ${tenant.subdomain}
+    - Admin Email: ${user.email}
+    - Status: Active
+
+    LOGIN CREDENTIALS:
+    Login URL: https://${tenant.subdomain}.${process.env.APP_DOMAIN || 'yourapp.com'}/auth/login
+    Email: ${user.email}
+    Password: ${password}
+
+    IMPORTANT: Please change your password after first login.
+
+    NEXT STEPS:
+    1. Login to your admin panel
+    2. Change your password
+    3. Set up organization settings
+    4. Invite team members
+    5. Start creating content
+
+    Need help? Contact us at ${process.env.SUPPORT_EMAIL || 'support@yourapp.com'}
+
+    This is an automated message. Please do not reply.
+  `;
+
+  return await this.sendEmail(
+    user.email,
+    `🎉 Your ${tenant.name} Workspace is Ready!`,
+    html,
+    text
+  );
+}
 }
 
 export const emailService = new EmailService();

@@ -1,7 +1,7 @@
 
 // src/routes/brandingRoutes.js
 import express from 'express';
-import brandingController from '../controllers/brandingController.js';
+import brandingController from '../controllers/branding.controller.js';
 import { authenticate } from '../middleware/auth.js';
 import { resolveTenant, requireTenant, requireTenantMembership } from '../middleware/tenantResolver.js';
 import { authorize } from '../middleware/authorize.js';

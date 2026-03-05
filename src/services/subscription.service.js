@@ -35,8 +35,8 @@ class SubscriptionService {
    * Create subscription plan (Admin only)
    */
   async createPlan(planData) {
-    const existingPlan = await SubscriptionPlan.findOne({ 
-      name: planData.name 
+    const existingPlan = await SubscriptionPlan.findOne({
+      name: planData.name
     });
 
     if (existingPlan) {
@@ -174,6 +174,63 @@ class SubscriptionService {
     return subscription.populate('planId');
   }
 
+  /**
+ * Create paid subscription for individual user
+ */
+
+  async createPaidUserSubscription(userId, planId, paymentDetails = {}) {
+    const plan = await SubscriptionPlan.findById(planId);
+    if (!plan) {
+      throw new Error('Subscription plan not found');
+    }
+
+    // Check if user already has active subscription
+    const existingSubscription = await Subscription.findOne({
+      userId,
+      status: 'active',
+      endDate: { $gt: new Date() }
+    });
+
+    if (existingSubscription) {
+      throw new Error('User already has an active subscription');
+    }
+
+    const startDate = new Date();
+    const endDate = this.calculateEndDate(startDate, plan.duration);
+
+    const subscription = await Subscription.create({
+      userId,
+      planId,
+      startDate,
+      endDate,
+      status: 'active',
+      autoRenew: paymentDetails.autoRenew || false,
+      paymentDetails: {
+        method: paymentDetails.method,
+        transactionId: paymentDetails.transactionId,
+        amount: plan.price.amount,
+        currency: plan.price.currency,
+        paidAt: paymentDetails.paidAt || new Date()
+      }
+    });
+
+    return subscription.populate('planId');
+  }
+
+
+  /**
+   * Get payment session for subscription
+   */
+  async getPaymentSession(planId, tenantId = null, userId = null, paymentMethod = 'stripe') {
+    const paymentService = await import('./payment.service.js').then(m => m.default);
+
+    return await paymentService.createPaymentSession(
+      planId,
+      tenantId,
+      userId,
+      paymentMethod
+    );
+  }
   /**
    * Renew subscription
    */
@@ -328,7 +385,7 @@ class SubscriptionService {
   // Helper method
   calculateEndDate(startDate, duration) {
     const endDate = new Date(startDate);
-    
+
     switch (duration.unit) {
       case 'day':
         endDate.setDate(endDate.getDate() + duration.value);

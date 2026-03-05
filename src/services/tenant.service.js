@@ -12,8 +12,8 @@ class TenantService {
    */
   async createTenant(tenantData, createdBy) {
     // Check if subdomain already exists
-    const existingTenant = await Tenant.findOne({ 
-      subdomain: tenantData.subdomain 
+    const existingTenant = await Tenant.findOne({
+      subdomain: tenantData.subdomain
     });
 
     if (existingTenant) {
@@ -255,7 +255,7 @@ class TenantService {
     // Calculate end date
     const startDate = new Date();
     const endDate = new Date(startDate);
-    
+
     switch (plan.duration.unit) {
       case 'day':
         endDate.setDate(endDate.getDate() + plan.duration.value);
@@ -294,6 +294,309 @@ class TenantService {
     await cacheService.invalidateTenant(tenantId);
 
     return subscription;
+  }
+
+  async getTenantFormData(planId) {
+    const plan = await SubscriptionPlan.findById(planId);
+    if (!plan) {
+      throw new Error('Plan not found');
+    }
+
+    const formData = {
+      plan: {
+        _id: plan._id,
+        name: plan.name,
+        displayName: plan.displayName,
+        price: plan.price,
+        features: plan.features
+      },
+      // Only generate subdomain suggestions for Enterprise plan
+      suggestions: plan.features.customDomain ?
+        await this.generateSubdomainSuggestions() : [],
+      features: plan.features,
+      formConfig: this.getFormConfig(plan)
+    };
+
+    return formData;
+  }
+
+  /**
+   * Get form configuration based on plan features
+   */
+  getFormConfig(plan) {
+    const baseConfig = {
+      requiresSubdomain: plan.features.customDomain,
+      showBrandingOptions: plan.features.customBranding,
+      showAdvancedSettings: plan.tierLevel >= 2, // Professional and above
+      allowedFields: this.getAllowedFields(plan)
+    };
+
+    return baseConfig;
+  }
+
+  /**
+   * Determine which fields are allowed for this plan
+   */
+  getAllowedFields(plan) {
+    const baseFields = ['name', 'contactEmail', 'logoUrl', 'themeColor'];
+
+    if (plan.features.customDomain) {
+      baseFields.push('subdomain', 'customDomain');
+    }
+
+    if (plan.features.customBranding) {
+      baseFields.push('brandingOptions');
+    }
+
+    return baseFields;
+  }
+
+  /**
+   * Generate subdomain suggestions ONLY for Enterprise plans
+   */
+  async generateSubdomainSuggestions(baseName = '') {
+    // This should only be called for Enterprise plans
+    const suggestions = [];
+    const cleanName = baseName
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    if (cleanName) {
+      // Check if base name is available
+      const existing = await Tenant.findOne({ subdomain: cleanName });
+      if (!existing) {
+        suggestions.push(cleanName);
+      }
+
+      // Add variations for Enterprise customers
+      for (let i = 1; i <= 5; i++) {
+        const variation = `${cleanName}-${i}`;
+        const exists = await Tenant.findOne({ subdomain: variation });
+        if (!exists) {
+          suggestions.push(variation);
+        }
+      }
+    }
+
+    // Add professional suggestions for Enterprise
+    const professionalWords = ['corporate', 'enterprise', 'business', 'global', 'international'];
+    for (let i = 0; i < 3; i++) {
+      const randomSuggestion = `${professionalWords[Math.floor(Math.random() * professionalWords.length)]}-${Math.random().toString(36).substring(2, 6)}`;
+      const exists = await Tenant.findOne({ subdomain: randomSuggestion });
+      if (!exists) {
+        suggestions.push(randomSuggestion);
+      }
+    }
+
+    return suggestions.slice(0, 5);
+  }
+
+  /**
+   * Validate tenant data based on plan restrictions
+   */
+  validateTenantData(tenantData, plan) {
+    const errors = [];
+
+    // Subdomain is required only for Enterprise plans
+    if (plan.features.customDomain && !tenantData.subdomain) {
+      errors.push('Subdomain is required for Enterprise plan');
+    }
+
+    // Subdomain should not be provided for non-Enterprise plans
+    if (!plan.features.customDomain && tenantData.subdomain) {
+      errors.push('Subdomain feature is not available for this plan');
+    }
+
+    // Custom domain validation for Enterprise
+    if (tenantData.customDomain && !plan.features.customDomain) {
+      errors.push('Custom domain feature is not available for this plan');
+    }
+
+    if (errors.length > 0) {
+      throw new Error(errors.join(', '));
+    }
+  }
+
+  /**
+   * Create tenant with subscription after payment
+   */
+  async createTenantWithSubscription(tenantData, planId, paymentDetails) {
+    const session = await mongoose.startSession();
+
+    try {
+      session.startTransaction();
+
+      // Get plan to validate features
+      const plan = await SubscriptionPlan.findById(planId).session(session);
+      if (!plan) {
+        throw new Error('Subscription plan not found');
+      }
+
+      // Validate tenant data against plan features
+      this.validateTenantData(tenantData, plan);
+
+      // 1. Create tenant with plan-specific settings
+      const tenantPayload = {
+        name: tenantData.name,
+        contactEmail: tenantData.contactEmail,
+        logoUrl: tenantData.logoUrl,
+        themeColor: tenantData.themeColor,
+        status: 'active',
+        createdBy: tenantData.createdBy || null,
+        settings: {
+          maxUsers: plan.features.maxUsers,
+          maxExams: plan.features.maxExams,
+          storageLimit: plan.features.storageLimit
+        }
+      };
+
+      // Only add subdomain for Enterprise plans
+      if (plan.features.customDomain && tenantData.subdomain) {
+        tenantPayload.subdomain = tenantData.subdomain;
+
+        // Check subdomain availability
+        const existing = await Tenant.findOne({
+          subdomain: tenantData.subdomain
+        }).session(session);
+
+        if (existing) {
+          throw new Error('Subdomain is already taken');
+        }
+      } else {
+        // For non-Enterprise plans, generate a system subdomain
+        tenantPayload.subdomain = await this.generateSystemSubdomain(tenantData.name);
+      }
+
+      const tenant = await Tenant.create([tenantPayload], { session });
+      if (!tenant || tenant.length === 0) {
+        throw new Error('Failed to create tenant');
+      }
+
+      const newTenant = tenant[0];
+
+      // 2. Create subscription (rest of the method remains similar...)
+      const startDate = new Date();
+      const endDate = this.calculateEndDate(startDate, plan.duration);
+
+      const subscription = await Subscription.create([{
+        tenantId: newTenant._id,
+        planId: planId,
+        startDate,
+        endDate,
+        status: 'active',
+        autoRenew: paymentDetails.autoRenew || false,
+        paymentDetails: {
+          method: paymentDetails.method,
+          transactionId: paymentDetails.transactionId,
+          amount: plan.price.amount,
+          currency: plan.price.currency,
+          paidAt: paymentDetails.paidAt
+        }
+      }], { session });
+
+      // 3. Update tenant with subscription plan
+      await Tenant.findByIdAndUpdate(
+        newTenant._id,
+        { subscriptionPlan: planId },
+        { session }
+      );
+
+      // 4. Create/link admin user (existing logic...)
+      let adminUser;
+      if (tenantData.createdBy) {
+        adminUser = await User.findById(tenantData.createdBy).session(session);
+      } else {
+        const password = this.generateRandomPassword();
+        adminUser = await User.create([{
+          firstName: tenantData.adminFirstName,
+          lastName: tenantData.adminLastName,
+          email: tenantData.contactEmail,
+          password: password,
+          role: 'admin',
+          accountStatus: 'active',
+          isEmailVerified: true
+        }], { session });
+
+        adminUser = adminUser[0];
+
+        // Send credentials email
+        await emailService.sendTenantCredentials({
+          email: adminUser.email,
+          firstName: adminUser.firstName,
+          tenantName: newTenant.name,
+          subdomain: newTenant.subdomain,
+          loginUrl: this.getLoginUrl(newTenant, plan),
+          email: adminUser.email,
+          password: password,
+          planName: plan.displayName
+        });
+      }
+
+      // 5. Create tenant user association
+      await TenantUser.create([{
+        userId: adminUser._id,
+        tenantId: newTenant._id,
+        roleId: await this.getAdminRoleId(),
+        status: 'active'
+      }], { session });
+
+      await session.commitTransaction();
+
+      return {
+        tenant: newTenant,
+        subscription: subscription[0],
+        user: adminUser
+      };
+
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
+
+  /**
+   * Generate system-managed subdomain for non-Enterprise plans
+   */
+  async generateSystemSubdomain(tenantName) {
+    const base = tenantName
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .substring(0, 10);
+
+    let subdomain = base;
+    let counter = 1;
+
+    // Find available system subdomain
+    while (await Tenant.findOne({ subdomain })) {
+      subdomain = `${base}${counter}`;
+      counter++;
+
+      if (counter > 100) {
+        // Fallback to random if too many attempts
+        subdomain = `tenant-${Math.random().toString(36).substring(2, 10)}`;
+        break;
+      }
+    }
+
+    return subdomain;
+  }
+
+  /**
+   * Get appropriate login URL based on plan
+   */
+  getLoginUrl(tenant, plan) {
+    if (plan.features.customDomain && tenant.customDomain) {
+      return `https://${tenant.customDomain}/login`;
+    } else if (plan.features.customDomain) {
+      return `https://${tenant.subdomain}.${process.env.APP_DOMAIN}/login`;
+    } else {
+      // For non-Enterprise, use main app with tenant context
+      return `${process.env.FRONTEND_URL}/login?tenant=${tenant._id}`;
+    }
   }
 }
 

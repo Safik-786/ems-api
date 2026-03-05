@@ -1,6 +1,6 @@
 // src/routes/tenantRoutes.js
 import express from 'express';
-import tenantController from '../controllers/tenantController.js';
+import tenantController from '../controllers/tenant.controller.js';
 import { authenticate } from '../middleware/auth.js'; // Your existing auth middleware
 import { requireSuperAdmin, requireTenantAdmin } from '../middleware/authorize.js';
 import { resolveTenant, requireTenant } from '../middleware/tenantResolver.js';
